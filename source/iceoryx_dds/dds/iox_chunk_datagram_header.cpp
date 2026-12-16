@@ -51,10 +51,18 @@ IoxChunkDatagramHeader::Serialized_t IoxChunkDatagramHeader::serialize(const Iox
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userHeaderSize >> 16U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userHeaderSize >> 8U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>(datagramHeader.userHeaderSize & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 56U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 48U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 40U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 32U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 24U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 16U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadSize >> 8U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>(datagramHeader.userPayloadSize & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 56U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 48U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 40U) & 0xFF));
+    serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 32U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 24U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 16U) & 0xFF));
     serializedDatagram.emplace_back(static_cast<uint8_t>((datagramHeader.userPayloadAlignment >> 8U) & 0xFF));
@@ -69,26 +77,37 @@ IoxChunkDatagramHeader::Serialized_t IoxChunkDatagramHeader::serialize(const Iox
 IoxChunkDatagramHeader
 IoxChunkDatagramHeader::deserialize(const IoxChunkDatagramHeader::Serialized_t& serializedDatagramHeader)
 {
-    IOX_ENFORCE(serializedDatagramHeader.size() == 16U, "Expects valid IoxChunkDatagramHeader serialization!");
+    IOX_ENFORCE(serializedDatagramHeader.size() == 24U, "Expects valid IoxChunkDatagramHeader serialization!");
 
     IoxChunkDatagramHeader datagramHeader;
 
     datagramHeader.datagramVersion = serializedDatagramHeader[0U];
-    datagramHeader.endianness = static_cast<Endianess>(serializedDatagramHeader[1U]);
+    auto endianness = serializedDatagramHeader[1U];
+    datagramHeader.endianness =
+        static_cast<Endianess>(endianness <= static_cast<uint8_t>(Endianess::MIXED) ? static_cast<Endianess>(endianness)
+                                                                                    : Endianess::UNDEFINED);
     datagramHeader.userHeaderId = static_cast<uint16_t>((static_cast<uint16_t>(serializedDatagramHeader[2U]) << 8U)
                                                         | static_cast<uint16_t>(serializedDatagramHeader[3U]));
     datagramHeader.userHeaderSize = (static_cast<uint32_t>(serializedDatagramHeader[4U]) << 24U)
                                     | (static_cast<uint32_t>(serializedDatagramHeader[5U]) << 16U)
                                     | (static_cast<uint32_t>(serializedDatagramHeader[6U]) << 8U)
                                     | static_cast<uint32_t>(serializedDatagramHeader[7U]);
-    datagramHeader.userPayloadSize = (static_cast<uint32_t>(serializedDatagramHeader[8U]) << 24U)
-                                     | (static_cast<uint32_t>(serializedDatagramHeader[9U]) << 16U)
-                                     | (static_cast<uint32_t>(serializedDatagramHeader[10U]) << 8U)
-                                     | static_cast<uint32_t>(serializedDatagramHeader[11U]);
-    datagramHeader.userPayloadAlignment = (static_cast<uint32_t>(serializedDatagramHeader[12U]) << 24U)
-                                          | (static_cast<uint32_t>(serializedDatagramHeader[13U]) << 16U)
-                                          | (static_cast<uint32_t>(serializedDatagramHeader[14U]) << 8U)
-                                          | static_cast<uint32_t>(serializedDatagramHeader[15U]);
+    datagramHeader.userPayloadSize = (static_cast<uint64_t>(serializedDatagramHeader[8U]) << 56U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[9U]) << 48U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[10U]) << 40U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[11U]) << 32U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[12U]) << 24U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[13U]) << 16U)
+                                     | (static_cast<uint64_t>(serializedDatagramHeader[14U]) << 8U)
+                                     | static_cast<uint64_t>(serializedDatagramHeader[15U]);
+    datagramHeader.userPayloadAlignment = (static_cast<uint64_t>(serializedDatagramHeader[16U]) << 56U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[17U]) << 48U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[18U]) << 40U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[19U]) << 32U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[20U]) << 24U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[21U]) << 16U)
+                                          | (static_cast<uint64_t>(serializedDatagramHeader[22U]) << 8U)
+                                          | static_cast<uint64_t>(serializedDatagramHeader[23U]);
 
     return datagramHeader;
 }
