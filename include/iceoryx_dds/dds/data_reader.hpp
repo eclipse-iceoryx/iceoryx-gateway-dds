@@ -79,6 +79,9 @@ class DataReader
 
   protected:
     DataReader() noexcept = default;
+
+  private:
+    virtual void dropSample() noexcept = 0;
 };
 } // namespace dds
 } // namespace iox
