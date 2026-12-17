@@ -92,4 +92,18 @@ TEST_F(DDS2IceoryxGatewayTest, PublishesMemoryChunksContainingSamplesToNetwork)
 }
 #endif
 
+TEST_F(DDS2IceoryxGatewayTest, SetUndefinedEndiannessOnInvalidDatagramHeader)
+{
+    uint8_t wire[16] = {0x01, 0xC8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+    iox::dds::IoxChunkDatagramHeader datagramHeader;
+    datagramHeader.endianness = static_cast<iox::dds::Endianess>(wire[1]);
+    ASSERT_EQ(static_cast<uint8_t>(datagramHeader.endianness), 0xC8);
+
+    auto s = iox::dds::IoxChunkDatagramHeader::serialize(datagramHeader);
+    datagramHeader = iox::dds::IoxChunkDatagramHeader::deserialize(s);
+
+    ASSERT_EQ(datagramHeader.endianness, iox::dds::Endianess::UNDEFINED);
+}
+
 } // namespace

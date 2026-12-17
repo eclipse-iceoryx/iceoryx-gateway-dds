@@ -62,6 +62,11 @@ class FastDataReader : public DataReader
     capro::IdString_t getEventId() const noexcept override;
 
   private:
+    template <typename, typename>
+    friend class DDS2IceoryxGateway;
+
+    void dropSample() noexcept override;
+
     capro::IdString_t m_serviceId{""};
     capro::IdString_t m_instanceId{""};
     capro::IdString_t m_eventId{""};

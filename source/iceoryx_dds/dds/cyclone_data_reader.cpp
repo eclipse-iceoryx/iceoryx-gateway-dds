@@ -69,6 +69,11 @@ void iox::dds::CycloneDataReader::connect() noexcept
     }
 }
 
+void iox::dds::CycloneDataReader::dropSample() noexcept
+{
+    m_impl.select().max_samples(1U).state(::dds::sub::status::SampleState::any()).take();
+}
+
 iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::CycloneDataReader::peekNextIoxChunkDatagramHeader() noexcept
 {
     // ensure to only read sample - do not take
@@ -85,16 +90,12 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::CycloneDataReader::pee
     auto& nextSamplePayload = nextSample->data().payload();
     auto nextSampleSize = nextSamplePayload.size();
 
-    auto dropSample = [&] {
-        m_impl.select().max_samples(1U).state(::dds::sub::status::SampleState::any()).take();
-        return NO_VALID_SAMPLE_AVAILABLE;
-    };
-
     // Ignore samples with no payload
     if (nextSampleSize == 0)
     {
         IOX_LOG(Error, "[CycloneDataReader] received sample with size zero! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     // Ignore Invalid IoxChunkDatagramHeader
@@ -111,7 +112,8 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::CycloneDataReader::pee
 
             return log;
         });
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     iox::dds::IoxChunkDatagramHeader::Serialized_t serializedDatagramHeader;
@@ -129,7 +131,8 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::CycloneDataReader::pee
                     << static_cast<uint16_t>(datagramHeader.datagramVersion) << "', expected '"
                     << static_cast<uint16_t>(iox::dds::IoxChunkDatagramHeader::DATAGRAM_VERSION)
                     << "'! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     if (datagramHeader.endianness != getEndianess())
@@ -138,7 +141,8 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::CycloneDataReader::pee
                 "[CycloneDataReader] received sample with incompatible endianess! Received '"
                     << EndianessString[static_cast<uint64_t>(datagramHeader.endianness)] << "', expected '"
                     << EndianessString[static_cast<uint64_t>(getEndianess())] << "'! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     return datagramHeader;

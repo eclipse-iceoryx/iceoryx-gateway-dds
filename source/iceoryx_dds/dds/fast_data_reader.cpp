@@ -24,6 +24,10 @@
 
 #include <fastdds/dds/subscriber/Subscriber.hpp>
 
+namespace
+{
+FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
+}
 iox::dds::FastDataReader::FastDataReader(const capro::IdString_t& serviceId,
                                          const capro::IdString_t& instanceId,
                                          const capro::IdString_t& eventId) noexcept
@@ -100,11 +104,34 @@ void iox::dds::FastDataReader::connect() noexcept
     }
 }
 
+void iox::dds::FastDataReader::dropSample() noexcept
+{
+    DataSeq dataSeq;
+    eprosima::fastdds::dds::SampleInfoSeq infoSeq;
+
+    // Return the sample back
+    auto ret = m_reader->return_loan(dataSeq, infoSeq);
+    if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
+    {
+        IOX_LOG(Error, "[FastDataReader] Failed to return loan, return code: " << ret());
+    }
+
+    ret = m_reader->take(dataSeq, infoSeq, 1);
+    if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
+    {
+        IOX_LOG(Error, "[FastDataReader] Failed to take sample, return code: " << ret());
+    }
+
+    ret = m_reader->return_loan(dataSeq, infoSeq);
+    if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
+    {
+        IOX_LOG(Error, "[FastDataReader] Failed to return loan, return code: " << ret());
+    }
+}
+
 iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNextIoxChunkDatagramHeader() noexcept
 {
     constexpr iox::nullopt_t NO_VALID_SAMPLE_AVAILABLE;
-
-    FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
 
     DataSeq dataSeq;
     eprosima::fastdds::dds::SampleInfoSeq infoSeq;
@@ -117,42 +144,17 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNe
         return NO_VALID_SAMPLE_AVAILABLE;
     }
 
-    auto dropSample = [&] {
-        // Return the sample back
-        auto ret = m_reader->return_loan(dataSeq, infoSeq);
-        if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
-        {
-            IOX_LOG(Error, "[FastDataReader] Failed to return loan, return code: " << ret());
-            return NO_VALID_SAMPLE_AVAILABLE;
-        }
-
-        ret = m_reader->take(dataSeq, infoSeq, 1);
-        if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
-        {
-            IOX_LOG(Error, "[FastDataReader] Failed to take sample, return code: " << ret());
-            return NO_VALID_SAMPLE_AVAILABLE;
-        }
-
-        ret = m_reader->return_loan(dataSeq, infoSeq);
-        if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
-        {
-            IOX_LOG(Error, "[FastDataReader] Failed to return loan, return code: " << ret());
-            return NO_VALID_SAMPLE_AVAILABLE;
-        }
-
-        return NO_VALID_SAMPLE_AVAILABLE;
-    };
-
     if (infoSeq.length() == 0)
     {
         IOX_LOG(Error, "[FastDataReader] received no sample! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     if (!infoSeq[0].valid_data)
     {
         IOX_LOG(Error, "[FastDataReader] received invalid sample! Dropped sample!");
-        return dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     const auto& nextSample = dataSeq[0];
@@ -163,7 +165,7 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNe
     if (nextSampleSize == 0)
     {
         IOX_LOG(Error, "[FastDataReader] received sample with size zero! Dropped sample!");
-        return dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     // Ignore Invalid IoxChunkDatagramHeader
@@ -180,7 +182,7 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNe
 
             return log;
         });
-        return dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     iox::dds::IoxChunkDatagramHeader::Serialized_t serializedDatagramHeader;
@@ -198,7 +200,8 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNe
                     << static_cast<uint16_t>(datagramHeader.datagramVersion) << "', expected '"
                     << static_cast<uint16_t>(iox::dds::IoxChunkDatagramHeader::DATAGRAM_VERSION)
                     << "'! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     if (datagramHeader.endianness != getEndianess())
@@ -207,7 +210,8 @@ iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNe
                 "[FastDataReader] received sample with incompatible endianess! Received '"
                     << EndianessString[static_cast<uint64_t>(datagramHeader.endianness)] << "', expected '"
                     << EndianessString[static_cast<uint64_t>(getEndianess())] << "'! Dropped sample!");
-        return dropSample();
+        dropSample();
+        return NO_VALID_SAMPLE_AVAILABLE;
     }
 
     return datagramHeader;
@@ -242,8 +246,6 @@ iox::dds::FastDataReader::takeNext(const iox::dds::IoxChunkDatagramHeader datagr
     }
 
     // take next sample and copy into buffer
-    FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
-
     DataSeq dataSeq;
     eprosima::fastdds::dds::SampleInfoSeq infoSeq;
     auto ret = m_reader->take(dataSeq, infoSeq, 1);

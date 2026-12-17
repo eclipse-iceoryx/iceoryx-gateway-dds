@@ -42,7 +42,7 @@ Endianess getEndianess();
 /// @brief The datagram header with chunk metadata for user-header and user-payload
 struct IoxChunkDatagramHeader
 {
-    using Serialized_t = iox::vector<uint8_t, 16U>;
+    using Serialized_t = iox::vector<uint8_t, 24U>;
 
     /// @brief Serializes a IoxChunkDatagramHeader into a vector of uint8_t
     /// @param[in] datagramHeader to serialize
