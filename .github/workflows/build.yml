@@ -22,7 +22,7 @@ jobs:
       - name: Module tests
         run: ./build/dds_gateway/test/dds_gateway_moduletests
   build-ubuntu-fast-dds:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v3
       - name: Install dependencies
