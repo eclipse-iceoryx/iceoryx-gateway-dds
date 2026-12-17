@@ -24,6 +24,10 @@
 
 #include <fastdds/dds/subscriber/Subscriber.hpp>
 
+namespace
+{
+FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
+}
 iox::dds::FastDataReader::FastDataReader(const capro::IdString_t& serviceId,
                                          const capro::IdString_t& instanceId,
                                          const capro::IdString_t& eventId) noexcept
@@ -102,6 +106,9 @@ void iox::dds::FastDataReader::connect() noexcept
 
 void iox::dds::FastDataReader::dropSample() noexcept
 {
+    DataSeq dataSeq;
+    eprosima::fastdds::dds::SampleInfoSeq infoSeq;
+
     // Return the sample back
     auto ret = m_reader->return_loan(dataSeq, infoSeq);
     if (ret != eprosima::fastrtps::types::ReturnCode_t::RETCODE_OK)
@@ -125,8 +132,6 @@ void iox::dds::FastDataReader::dropSample() noexcept
 iox::optional<iox::dds::IoxChunkDatagramHeader> iox::dds::FastDataReader::peekNextIoxChunkDatagramHeader() noexcept
 {
     constexpr iox::nullopt_t NO_VALID_SAMPLE_AVAILABLE;
-
-    FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
 
     DataSeq dataSeq;
     eprosima::fastdds::dds::SampleInfoSeq infoSeq;
@@ -241,8 +246,6 @@ iox::dds::FastDataReader::takeNext(const iox::dds::IoxChunkDatagramHeader datagr
     }
 
     // take next sample and copy into buffer
-    FASTDDS_CONST_SEQUENCE(DataSeq, Mempool::Chunk);
-
     DataSeq dataSeq;
     eprosima::fastdds::dds::SampleInfoSeq infoSeq;
     auto ret = m_reader->take(dataSeq, infoSeq, 1);
