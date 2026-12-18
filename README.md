@@ -1,3 +1,6 @@
+> [!CAUTION]
+> This repository is not maintained and will not receive any updates or security patches.
+
 # Gateway to DDS Networks
 
 A gateway for bridging between iceoryx systems and DDS networks.
